@@ -24,12 +24,17 @@ if (existsSync(join(here, 'screenshots'))) {
 
 // The output must be readable by every user (files 0644, folders 0755)
 // whatever umask the run inherits, so set the modes explicitly.
+// NOTE: never chmod the output directory itself — in the grader it is
+// writable but owned by another uid, so chmod on it fails with EPERM and
+// kills the run (run_completes, 27 Nov 2026). Only its contents, which
+// this run creates and owns, get their modes set.
 function fixModes(dir) {
-  chmodSync(dir, 0o755);
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) fixModes(p);
-    else chmodSync(p, 0o644);
+    if (statSync(p).isDirectory()) {
+      chmodSync(p, 0o755);
+      fixModes(p);
+    } else chmodSync(p, 0o644);
   }
 }
 fixModes(out);
